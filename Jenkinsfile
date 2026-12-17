@@ -30,7 +30,6 @@ pipeline {
         stage('JUnit Testing') {
             steps {
                 bat 'mvn -B test'
-
                 junit 'target/surefire-reports/*.xml'
             }
         }
@@ -43,10 +42,10 @@ pipeline {
 
         stage('SonarQube Analysis') {
             steps {
-                withSonarQubeEnv('SonarQube') {
+                withSonarQubeEnv('SonarQube-Local') {
                     withCredentials([
                         string(
-                            credentialsId: 'sonar-token',
+                            credentialsId: 'sonar-token55',
                             variable: 'SONAR_TOKEN'
                         )
                     ]) {
