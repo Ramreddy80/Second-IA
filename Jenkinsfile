@@ -1,0 +1,87 @@
+
+pipeline {
+    agent any
+
+    tools {
+        jdk 'JDK 25'
+        maven 'Maven'
+    }
+
+    environment {
+        IMAGE_NAME = 'ramreddy80/combined-ci-cd-project'
+        IMAGE_TAG = '1.0'
+    }
+
+    stages {
+        stage('Git Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build') {
+            steps {
+                bat 'mvn -B clean compile'
+            }
+        }
+
+        stage('JUnit Testing') {
+            steps {
+                bat 'mvn -B test'
+                junit 'target/surefire-reports/*.xml'
+            }
+        }
+
+        stage('Package') {
+            steps {
+                bat 'mvn -B package -DskipTests'
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                withSonarQubeEnv('SonarQube-Local') {
+                    withCredentials([
+                        string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')
+                    ]) {
+                        bat 'mvn -B sonar:sonar -Dsonar.projectKey=Combined-CI-CD-Project -Dsonar.token=%SONAR_TOKEN%'
+                    }
+                }
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                bat 'docker build -t %IMAGE_NAME%:%IMAGE_TAG% .'
+            }
+        }
+
+        stage('Docker Hub Push') {
+            steps {
+                withCredentials([
+                    usernamePassword(credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_TOKEN')
+                ]) {
+                    bat '''
+                        @echo off
+                        echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
+                        if errorlevel 1 exit /b 1
+                        docker push %IMAGE_NAME%:%IMAGE_TAG%
+                        if errorlevel 1 exit /b 1
+                        docker logout
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'SUCCESS: Build, Tests, SonarQube and Docker Hub Push completed!'
+        }
+        failure {
+            echo 'FAILED: Check Jenkins Console Output.'
+        }
+    }
+}
