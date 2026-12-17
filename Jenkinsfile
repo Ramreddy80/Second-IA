@@ -13,9 +13,11 @@ pipeline {
     }
 
     stages {
+
         stage('Git Checkout') {
             steps {
                 checkout scm
+                echo 'GitHub source code downloaded successfully'
             }
         }
 
@@ -42,9 +44,16 @@ pipeline {
             steps {
                 withSonarQubeEnv('SonarQube-Local') {
                     withCredentials([
-                        string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')
+                        string(
+                            credentialsId: 'sonar-token55',
+                            variable: 'SONAR_TOKEN'
+                        )
                     ]) {
-                        bat 'mvn -B sonar:sonar -Dsonar.projectKey=Combined-CI-CD-Project -Dsonar.token=%SONAR_TOKEN%'
+                        bat '''
+                            mvn -B sonar:sonar ^
+                            -Dsonar.projectKey=Combined-CI-CD-Project ^
+                            -Dsonar.token=%SONAR_TOKEN%
+                        '''
                     }
                 }
             }
@@ -59,16 +68,20 @@ pipeline {
         stage('Docker Hub Push') {
             steps {
                 withCredentials([
-                    usernamePassword(credentialsId: 'dockerhub-credentials',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_TOKEN')
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
                 ]) {
                     bat '''
                         @echo off
                         echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
                         if errorlevel 1 exit /b 1
+
                         docker push %IMAGE_NAME%:%IMAGE_TAG%
                         if errorlevel 1 exit /b 1
+
                         docker logout
                     '''
                 }
@@ -78,10 +91,15 @@ pipeline {
 
     post {
         success {
-            echo 'SUCCESS: Build, Tests, SonarQube and Docker Hub Push completed!'
+            echo 'SUCCESS: Build, JUnit Tests, SonarQube Analysis and Docker Hub Push completed!'
         }
+
         failure {
             echo 'FAILED: Check Jenkins Console Output.'
+        }
+
+        always {
+            echo 'Pipeline execution completed.'
         }
     }
 }
