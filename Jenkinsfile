@@ -10,6 +10,7 @@ pipeline {
     environment {
         IMAGE_NAME = 'ramreddy80/combined-ci-cd-project'
         IMAGE_TAG = '1.0'
+        SONAR_PROJECT_KEY = 'Combined-CI-CD-Project'
     }
 
     stages {
@@ -37,6 +38,7 @@ pipeline {
         stage('Package') {
             steps {
                 bat 'mvn -B package -DskipTests'
+                echo 'JAR package created successfully'
             }
         }
 
@@ -51,7 +53,7 @@ pipeline {
                     ]) {
                         bat '''
                             mvn -B sonar:sonar ^
-                            -Dsonar.projectKey=Combined-CI-CD-Project ^
+                            -Dsonar.projectKey=%SONAR_PROJECT_KEY% ^
                             -Dsonar.token=%SONAR_TOKEN%
                         '''
                     }
@@ -61,7 +63,10 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                bat 'docker build -t %IMAGE_NAME%:%IMAGE_TAG% .'
+                bat '''
+                    docker build -t %IMAGE_NAME%:%IMAGE_TAG% .
+                '''
+                echo 'Docker image created successfully'
             }
         }
 
@@ -76,13 +81,29 @@ pipeline {
                 ]) {
                     bat '''
                         @echo off
-                        echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
-                        if errorlevel 1 exit /b 1
-
-                        docker push %IMAGE_NAME%:%IMAGE_TAG%
-                        if errorlevel 1 exit /b 1
 
                         docker logout
+
+                        echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
+
+                        if errorlevel 1 (
+                            echo Docker Hub login failed!
+                            exit /b 1
+                        )
+
+                        echo Docker Hub login successful!
+
+                        docker push %IMAGE_NAME%:%IMAGE_TAG%
+
+                        if errorlevel 1 (
+                            echo Docker Hub push failed!
+                            docker logout
+                            exit /b 1
+                        )
+
+                        docker logout
+
+                        echo Docker image pushed successfully!
                     '''
                 }
             }
